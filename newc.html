@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+    <title>Cow Detector</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #05060a;
+
+        --card: rgba(12, 14, 24, 0.82);
+
+        --line: rgba(255, 255, 255, 0.08);
+
+        --text: #edf2ff;
+
+        --sub: #8390bb;
+
+        --cyan: #00ffd5;
+
+        --blue: #4da3ff;
+
+        --blue2: #6d8dff;
+
+        --purple: #8f5cff;
+
+        --green: #79ff9f;
+
+        --red: #ff5f7a;
+      }
+
+      body {
+        font-family: Inter, monospace;
+
+        min-height: 100vh;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        padding: 24px;
+
+        overflow-x: hidden;
+
+        color: var(--text);
+
+        background: radial-gradient(circle at top, #152342 0%, transparent 35%), radial-gradient(circle at bottom right, #09111f 0%, transparent 30%), #05060a;
+      }
+
+      body::before {
+        content: "";
+
+        position: fixed;
+        inset: 0;
+
+        background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 3px);
+
+        pointer-events: none;
+
+        opacity: 0.3;
+      }
+
+      #app {
+        width: 100%;
+        max-width: 700px;
+
+        position: relative;
+      }
+
+      #app::before {
+        content: "";
+
+        position: absolute;
+        inset: -3px;
+
+        border-radius: 34px;
+
+        background: linear-gradient(135deg, #00ffd5, #4da3ff, #8f5cff, #00ffd5);
+
+        background-size: 400%;
+
+        filter: blur(28px);
+
+        opacity: 0.18;
+
+        animation: borderFlow 12s linear infinite;
+
+        z-index: -1;
+      }
+
+      @keyframes borderFlow {
+        0% {
+          background-position: 0% 50%;
+        }
+
+        100% {
+          background-position: 400% 50%;
+        }
+      }
+
+      .panel {
+        position: relative;
+
+        overflow: hidden;
+
+        background: var(--card);
+
+        border: 1px solid rgba(255, 255, 255, 0.08);
+
+        backdrop-filter: blur(24px);
+
+        border-radius: 34px;
+
+        padding: 26px;
+
+        box-shadow:
+          0 0 80px rgba(0, 0, 0, 0.45),
+          inset 0 0 40px rgba(255, 255, 255, 0.03);
+      }
+
+      .panel::before {
+        content: "";
+
+        position: absolute;
+        inset: 0;
+
+        background: radial-gradient(circle at top right, rgba(77, 163, 255, 0.12), transparent 35%);
+
+        pointer-events: none;
+      }
+
+      .vd-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        margin-bottom: 20px;
+      }
+
+      .vd-logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        font-size: 21px;
+        font-weight: 900;
+
+        letter-spacing: 0.04em;
+      }
+
+      .vd-logo i {
+        color: var(--cyan);
+
+        font-size: 30px;
+
+        text-shadow:
+          0 0 12px var(--cyan),
+          0 0 30px var(--cyan);
+      }
+
+      .right-status {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+
+        align-items: flex-end;
+      }
+
+      .mpill {
+        position: relative;
+
+        overflow: hidden;
+
+        padding: 9px 16px;
+
+        border-radius: 999px;
+
+        font-size: 11px;
+        font-weight: 700;
+
+        border: 1px solid rgba(255, 255, 255, 0.08);
+
+        background: rgba(255, 255, 255, 0.03);
+
+        color: #95a1cc;
+      }
+
+      .mpill.ld {
+        color: #ffcb69;
+      }
+
+      .mpill.ok {
+        color: #79ffb1;
+
+        border-color: rgba(0, 255, 170, 0.22);
+
+        box-shadow: 0 0 25px rgba(0, 255, 170, 0.12);
+      }
+
+      .mpill::before {
+        content: "";
+
+        position: absolute;
+        inset: 0;
+
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+
+        transform: translateX(-100%);
+
+        animation: shine 2s infinite;
+      }
+
+      @keyframes shine {
+        100% {
+          transform: translateX(100%);
+        }
+      }
+
+      .boot {
+        width: 210px;
+        height: 8px;
+
+        overflow: hidden;
+
+        border-radius: 999px;
+
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .boot span {
+        display: block;
+
+        width: 0%;
+        height: 100%;
+
+        border-radius: inherit;
+
+        background: linear-gradient(90deg, #00ffd5, #4da3ff, #8f5cff);
+
+        box-shadow: 0 0 20px rgba(0, 255, 213, 0.5);
+
+        transition: width 0.4s ease;
+      }
+
+      #drop {
+        position: relative;
+
+        overflow: hidden;
+
+        border-radius: 28px;
+
+        padding: 70px 20px;
+
+        text-align: center;
+
+        border: 1px dashed rgba(255, 255, 255, 0.12);
+
+        background: rgba(255, 255, 255, 0.03);
+
+        transition: 0.4s;
+      }
+
+      #drop.locked {
+        pointer-events: none;
+
+        opacity: 0.65;
+
+        filter: grayscale(0.2);
+      }
+
+      #drop.locked::after {
+        content: "INITIALIZING BINARY CORE...";
+
+        position: absolute;
+        inset: 0;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        background: rgba(5, 7, 12, 0.78);
+
+        backdrop-filter: blur(6px);
+
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.25em;
+
+        color: #8bbcff;
+
+        z-index: 4;
+
+        animation: bootPulse 1.4s infinite;
+      }
+
+      @keyframes bootPulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+
+        50% {
+          opacity: 0.55;
+        }
+      }
+
+      #drop::before {
+        content: "";
+
+        position: absolute;
+        inset: 0;
+
+        background: linear-gradient(120deg, transparent, rgba(0, 255, 213, 0.08), transparent);
+
+        transform: translateX(-100%);
+      }
+
+      #drop:hover::before {
+        animation: sweep 1s linear;
+      }
+
+      @keyframes sweep {
+        100% {
+          transform: translateX(100%);
+        }
+      }
+
+      #drop:hover,
+      #drop.ov {
+        border-color: rgba(0, 255, 213, 0.5);
+
+        transform: translateY(-3px);
+
+        box-shadow: 0 0 40px rgba(0, 255, 213, 0.12);
+      }
+
+      #drop input {
+        position: absolute;
+        inset: 0;
+
+        width: 100%;
+        height: 100%;
+
+        opacity: 0;
+
+        cursor: pointer;
+      }
+
+      #drop i {
+        font-size: 62px;
+
+        color: var(--cyan);
+
+        margin-bottom: 14px;
+
+        text-shadow:
+          0 0 16px rgba(0, 255, 213, 0.6),
+          0 0 35px rgba(0, 255, 213, 0.4);
+      }
+
+      .dl {
+        font-size: 18px;
+        font-weight: 900;
+      }
+
+      .ds {
+        margin-top: 10px;
+
+        font-size: 12px;
+
+        color: var(--sub);
+      }
+
+      #scan-area {
+        display: none;
+
+        position: relative;
+
+        overflow: hidden;
+
+        margin-top: 18px;
+
+        border-radius: 28px;
+
+        border: 1px solid rgba(255, 255, 255, 0.08);
+
+        background: #000;
+      }
+
+      #canvas {
+        width: 100%;
+        display: block;
+      }
+
+      .wave {
+        position: absolute;
+
+        inset: 0;
+
+        pointer-events: none;
+
+        display: none;
+
+        z-index: 2;
+      }
+
+      .wave.active {
+        display: block;
+      }
+
+      .wave::before,
+      .wave::after {
+        content: "";
+
+        position: absolute;
+
+        width: 220%;
+        height: 220%;
+
+        top: -60%;
+        left: -60%;
+
+        border-radius: 42%;
+
+        animation: waveRotate 8s linear infinite;
+      }
+
+      .wave::before {
+        background: radial-gradient(circle, rgba(0, 255, 213, 0.22), rgba(77, 163, 255, 0.12), transparent 60%);
+      }
+
+      .wave::after {
+        background: radial-gradient(circle, rgba(140, 92, 255, 0.18), rgba(77, 163, 255, 0.12), transparent 65%);
+
+        animation-duration: 12s;
+      }
+
+      @keyframes waveRotate {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .scan-grid {
+        position: absolute;
+        inset: 0;
+
+        background: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+
+        background-size: 40px 40px;
+
+        mix-blend-mode: screen;
+
+        opacity: 0;
+
+        pointer-events: none;
+      }
+
+      .scan-grid.active {
+        opacity: 1;
+
+        animation: gridPulse 2s infinite;
+      }
+
+      @keyframes gridPulse {
+        0%,
+        100% {
+          opacity: 0.25;
+        }
+
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      .scanline {
+        position: absolute;
+
+        left: 0;
+        right: 0;
+
+        height: 6px;
+
+        background: linear-gradient(90deg, transparent, #00ffd5, #4da3ff, #8f5cff, transparent);
+
+        box-shadow:
+          0 0 20px #00ffd5,
+          0 0 40px #4da3ff,
+          0 0 70px #8f5cff;
+
+        display: none;
+
+        z-index: 4;
+      }
+
+      .scanline.go {
+        display: block;
+
+        animation: scanMove 4.5s linear infinite;
+      }
+
+      @keyframes scanMove {
+        0% {
+          top: -10%;
+        }
+
+        100% {
+          top: 110%;
+        }
+      }
+
+      button {
+        width: 100%;
+
+        margin-top: 18px;
+
+        border: none;
+
+        border-radius: 18px;
+
+        padding: 18px;
+
+        cursor: pointer;
+
+        background: linear-gradient(135deg, #00ffd5, #27d7ff, #4da3ff, #6f7cff);
+
+        background-size: 250% 250%;
+
+        animation: smoothFlow 10s ease infinite;
+
+        color: #051018;
+
+        font-weight: 900;
+        font-size: 14px;
+
+        transition: 0.3s;
+
+        display: none;
+
+        box-shadow: 0 10px 35px rgba(0, 255, 213, 0.18);
+      }
+
+      @keyframes smoothFlow {
+        0% {
+          background-position: 0% 50%;
+        }
+
+        50% {
+          background-position: 100% 50%;
+        }
+
+        100% {
+          background-position: 0% 50%;
+        }
+      }
+
+      button:hover:not(:disabled) {
+        transform: translateY(-2px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      #res-area {
+        display: none;
+
+        margin-top: 22px;
+      }
+
+      .core-result {
+        position: relative;
+
+        overflow: hidden;
+
+        padding: 28px;
+
+        border-radius: 30px;
+
+        margin-bottom: 18px;
+
+        border: 1px solid rgba(255, 255, 255, 0.08);
+
+        background: rgba(255, 255, 255, 0.03);
+
+        backdrop-filter: blur(18px);
+      }
+
+      .core-result::before {
+        content: "";
+
+        position: absolute;
+        inset: 0;
+
+        opacity: 0.12;
+      }
+
+      .core-result.cow::before {
+        background: linear-gradient(135deg, #00ff88, transparent);
+      }
+
+      .core-result.notcow::before {
+        background: linear-gradient(135deg, #4da3ff, transparent);
+      }
+
+      .core-top {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .core-emoji {
+        font-size: 62px;
+      }
+
+      .core-title {
+        font-size: 34px;
+        font-weight: 900;
+        line-height: 1;
+      }
+
+      .core-sub {
+        margin-top: 8px;
+
+        font-size: 13px;
+
+        color: #95a1cb;
+      }
+
+      .core-badge {
+        margin-top: 18px;
+
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+
+        padding: 12px 16px;
+
+        border-radius: 999px;
+
+        font-size: 13px;
+        font-weight: 800;
+
+        border: 1px solid rgba(255, 255, 255, 0.08);
+
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .core-badge.cow {
+        color: #79ffb1;
+      }
+
+      .core-badge.notcow {
+        color: #86bfff;
+      }
+
+      .sec-label {
+        margin-bottom: 12px;
+
+        font-size: 11px;
+
+        color: #93a0c7;
+
+        letter-spacing: 0.2em;
+
+        text-transform: uppercase;
+      }
+
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .row {
+        background: rgba(255, 255, 255, 0.04);
+
+        border: 1px solid rgba(255, 255, 255, 0.06);
+
+        border-radius: 18px;
+
+        padding: 13px 15px;
+
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        transition: 0.3s;
+      }
+
+      .row:hover {
+        transform: translateX(5px);
+      }
+
+      .row.hi {
+        background: linear-gradient(90deg, rgba(0, 255, 213, 0.14), rgba(77, 163, 255, 0.16), rgba(143, 92, 255, 0.14));
+
+        border-color: rgba(0, 255, 213, 0.25);
+      }
+
+      .rn {
+        width: 20px;
+
+        color: #9ca7d1;
+      }
+
+      .rl {
+        flex: 1;
+
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .rb-bg {
+        width: 150px;
+        height: 10px;
+
+        overflow: hidden;
+
+        border-radius: 999px;
+
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .rb {
+        height: 100%;
+
+        border-radius: inherit;
+
+        background: linear-gradient(90deg, #00ffd5, #4da3ff, #8f5cff);
+
+        background-size: 200%;
+
+        animation: rbFlow 4s linear infinite;
+
+        box-shadow:
+          0 0 20px rgba(0, 255, 213, 0.5),
+          0 0 40px rgba(77, 163, 255, 0.25);
+      }
+
+      @keyframes rbFlow {
+        0% {
+          background-position: 0% 50%;
+        }
+
+        100% {
+          background-position: 200% 50%;
+        }
+      }
+
+      .rp {
+        width: 55px;
+
+        text-align: right;
+
+        font-weight: 900;
+
+        color: #dfe6ff;
+      }
+
+      @keyframes sp {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (max-width: 680px) {
+        .vd-top {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 18px;
+        }
+
+        .right-status {
+          width: 100%;
+          align-items: flex-start;
+        }
+
+        .boot {
+          width: 100%;
+        }
+
+        .rb-bg {
+          width: 90px;
+        }
+
+        .core-title {
+          font-size: 28px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="app">
+      <div class="panel">
+        <div class="vd-top">
+          <div class="vd-logo">
+            <i class="ti ti-eye-scan"></i>
+            Cow Detector
+          </div>
+
+          <div class="right-status">
+            <span class="mpill ld" id="pill"> BOOTING AI CORE... </span>
+
+            <div class="boot">
+              <span id="bootbar"></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="drop" class="locked">
+          <input type="file" id="fi" accept="image/*" />
+
+          <i class="ti ti-photo-scan"></i>
+
+          <div class="dl">Upload gambar untuk deteksi sapi</div>
+
+          <div class="ds">Binary Detection · Cow / Not Cow</div>
+        </div>
+
+        <div id="scan-area">
+          <canvas id="canvas"></canvas>
+
+          <div class="wave" id="wave"></div>
+
+          <div class="scan-grid" id="grid"></div>
+
+          <div class="scanline" id="scanline"></div>
+        </div>
+
+        <button id="btn" disabled>
+          <i class="ti ti-brain"></i>
+          Scan gambar
+        </button>
+
+        <div id="res-area">
+          <div class="core-result" id="coreResult">
+            <div class="core-top">
+              <div class="core-emoji" id="coreEmoji"></div>
+
+              <div>
+                <div class="core-title" id="coreTitle"></div>
+
+                <div class="core-sub" id="coreSub"></div>
+              </div>
+            </div>
+
+            <div class="core-badge" id="coreBadge"></div>
+          </div>
+
+          <div class="sec-label">AI Prediction Core</div>
+
+          <div class="rows" id="rows"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const COW_KEYS = ["ox", "bull", "cow", "bison", "buffalo", "water buffalo"]
+
+      function isCow(label) {
+        return COW_KEYS.some((k) => label.toLowerCase().includes(k))
+      }
+
+      let model = null
+      let imgEl = null
+
+      const canvas = document.getElementById("canvas")
+
+      const ctx = canvas.getContext("2d")
+
+      const pill = document.getElementById("pill")
+
+      const btn = document.getElementById("btn")
+
+      const drop = document.getElementById("drop")
+
+      const fi = document.getElementById("fi")
+
+      const scanArea = document.getElementById("scan-area")
+
+      const scanline = document.getElementById("scanline")
+
+      const wave = document.getElementById("wave")
+
+      const grid = document.getElementById("grid")
+
+      const resArea = document.getElementById("res-area")
+
+      const bootbar = document.getElementById("bootbar")
+
+      async function bootEngine() {
+        const stages = ["Initializing neural engine...", "Loading AI weights...", "Connecting binar core...", "Stabilizing detector...", "Binary Core Online"]
+
+        for (let i = 0; i < stages.length; i++) {
+          pill.textContent = stages[i]
+
+          bootbar.style.width = ((i + 1) / stages.length) * 100 + "%"
+
+          await new Promise((r) => setTimeout(r, 900))
+        }
+      }
+
+      ;(async () => {
+        try {
+          await bootEngine()
+
+          model = await mobilenet.load({
+            version: 2,
+            alpha: 1,
+          })
+
+          pill.className = "mpill ok"
+
+          pill.textContent = "BINARY CORE ACTIVE"
+
+          drop.classList.remove("locked")
+
+          if (imgEl) {
+            btn.disabled = false
+          }
+        } catch (e) {
+          pill.textContent = "AI CORE FAILED"
+        }
+      })()
+
+      function drawBox(label, score, color) {
+        const W = canvas.width
+        const H = canvas.height
+
+        const pad = W * 0.06
+
+        const x = pad
+        const y = pad
+        const w = W - pad * 2
+        const h = H - pad * 2
+
+        const lw = Math.max(3, W * 0.004)
+
+        const cs = Math.min(w, h) * 0.12
+
+        const fs = Math.max(14, W * 0.022)
+
+        ctx.save()
+
+        ctx.strokeStyle = color
+
+        ctx.shadowColor = color
+
+        ctx.shadowBlur = 25
+
+        ctx.lineWidth = lw * 0.6
+
+        ctx.globalAlpha = 0.18
+
+        ctx.strokeRect(x, y, w, h)
+
+        ctx.globalAlpha = 1
+
+        ctx.lineWidth = lw * 2
+        ;[
+          [x, y + cs, x, y, x + cs, y],
+          [x + w - cs, y, x + w, y, x + w, y + cs],
+          [x, y + h - cs, x, y + h, x + cs, y + h],
+          [x + w - cs, y + h, x + w, y + h, x + w, y + h - cs],
+        ].forEach((p) => {
+          ctx.beginPath()
+
+          ctx.moveTo(p[0], p[1])
+
+          ctx.lineTo(p[2], p[3])
+
+          ctx.lineTo(p[4], p[5])
+
+          ctx.stroke()
+        })
+
+        const text = label + " · " + (score * 100).toFixed(1) + "%"
+
+        ctx.font = "bold " + fs + "px monospace"
+
+        const tw = ctx.measureText(text).width
+
+        const ph = fs + 16
+
+        const pw = tw + 28
+
+        ctx.fillStyle = color
+
+        ctx.beginPath()
+
+        ctx.roundRect(x, y, pw, ph, 8)
+
+        ctx.fill()
+
+        ctx.fillStyle = "#fff"
+
+        ctx.fillText(text, x + 12, y + fs + 5)
+
+        ctx.restore()
+      }
+
+      function loadFile(file) {
+        const reader = new FileReader()
+
+        reader.onload = (e) => {
+          const img = new Image()
+
+          img.onload = () => {
+            imgEl = img
+
+            canvas.width = img.width
+
+            canvas.height = img.height
+
+            ctx.drawImage(img, 0, 0)
+
+            scanArea.style.display = "block"
+
+            resArea.style.display = "none"
+
+            btn.style.display = "block"
+
+            if (model) {
+              btn.disabled = false
+            }
+          }
+
+          img.src = e.target.result
+        }
+
+        reader.readAsDataURL(file)
+      }
+
+      fi.addEventListener("change", (e) => {
+        if (e.target.files[0]) {
+          loadFile(e.target.files[0])
+        }
+      })
+
+      drop.addEventListener("dragover", (e) => {
+        e.preventDefault()
+
+        drop.classList.add("ov")
+      })
+
+      drop.addEventListener("dragleave", () => {
+        drop.classList.remove("ov")
+      })
+
+      drop.addEventListener("drop", (e) => {
+        e.preventDefault()
+
+        drop.classList.remove("ov")
+
+        if (e.dataTransfer.files[0]) {
+          loadFile(e.dataTransfer.files[0])
+        }
+      })
+
+      btn.addEventListener("click", async () => {
+        if (!model || !imgEl) return
+
+        btn.disabled = true
+
+        btn.innerHTML = '<i class="ti ti-loader-2" style="display:inline-block;animation:sp .8s linear infinite"></i> Deep Scanning...'
+
+        scanline.className = "scanline go"
+
+        wave.className = "wave active"
+
+        grid.className = "scan-grid active"
+
+        ctx.drawImage(imgEl, 0, 0)
+
+        await new Promise((r) => setTimeout(r, 2400))
+
+        let preds = []
+
+        try {
+          preds = await model.classify(imgEl, 10)
+        } catch (e) {}
+
+        scanline.className = "scanline"
+
+        wave.className = "wave"
+
+        grid.className = "scan-grid"
+
+        const top = preds[0] || {
+          className: "unknown",
+          probability: 0,
+        }
+
+        const cowPred = preds.find((p) => isCow(p.className))
+
+        const hasCow = !!cowPred
+
+        const target = cowPred || top
+
+        drawBox(target.className.split(",")[0], target.probability, hasCow ? "#00ff88" : "#4da3ff")
+
+        const coreResult = document.getElementById("coreResult")
+
+        const coreEmoji = document.getElementById("coreEmoji")
+
+        const coreTitle = document.getElementById("coreTitle")
+
+        const coreSub = document.getElementById("coreSub")
+
+        const coreBadge = document.getElementById("coreBadge")
+
+        coreResult.className = "core-result " + (hasCow ? "cow" : "notcow")
+
+        coreEmoji.textContent = hasCow ? "🐄" : "✕"
+
+        coreTitle.textContent = hasCow ? "INI ADALAH SAPI" : "BUKAN SAPI"
+
+        coreSub.textContent = 'Binary detection mengenali objek utama sebagai "' + target.className.split(",")[0] + '" dengan confidence ' + (target.probability * 100).toFixed(1) + "%"
+
+        coreBadge.className = "core-badge " + (hasCow ? "cow" : "notcow")
+
+        coreBadge.innerHTML = hasCow ? '<i class="ti ti-circle-check"></i> COW DETECTED' : '<i class="ti ti-alert-circle"></i> NOT A COW'
+
+        const rowsEl = document.getElementById("rows")
+
+        rowsEl.innerHTML = ""
+
+        preds.forEach((p, i) => {
+          const label = p.className.split(",")[0]
+
+          const pct = (p.probability * 100).toFixed(1)
+
+          const d = document.createElement("div")
+
+          d.className = "row" + (i === 0 ? " hi" : "")
+
+          d.innerHTML =
+            '<span class="rn">' + (i + 1) + "</span>" + '<span class="rl">' + label + "</span>" + '<div class="rb-bg"><div class="rb" style="width:' + Math.min(100, pct) + '%"></div></div>' + '<span class="rp">' + pct + "%</span>"
+
+          d.animate(
+            [
+              {
+                opacity: 0,
+                transform: "translateY(14px)",
+              },
+              {
+                opacity: 1,
+                transform: "translateY(0)",
+              },
+            ],
+            {
+              duration: 450,
+              delay: i * 90,
+              fill: "forwards",
+            },
+          )
+
+          rowsEl.appendChild(d)
+        })
+
+        resArea.style.display = "block"
+
+        btn.disabled = false
+
+        btn.innerHTML = '<i class="ti ti-refresh"></i> Scan ulang'
+      })
+    </script>
+  </body>
+</html>
